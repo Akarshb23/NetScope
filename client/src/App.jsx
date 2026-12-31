@@ -1,9 +1,9 @@
-import React from 'react'
+import TreeBackground from "./components/background/TreeBackground";
 
-function App() {
+export default function App() {
   return (
-    <>first</>
-  )
+    <>
+      <TreeBackground />
+    </>
+  );
 }
-
-export default App

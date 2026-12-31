@@ -1,1 +1,69 @@
 @import "tailwindcss";
+
+@theme {
+  /* NetScope surfaces and typography */
+  --color-canvas: #030303;
+  --color-surface: #12110f;
+  --color-line: #30291e;
+  --color-primary: #f5f2eb;
+  --color-muted: #a8a39a;
+
+  /* World Tree accents */
+  --color-gold: #ffb800;
+  --color-champagne: #ffd580;
+  --color-bronze: #b97822;
+
+  /* Telemetry states */
+  --color-success: #8bcf88;
+  --color-warning: #ff9f43;
+  --color-error: #ef6464;
+
+  --font-sans: "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", Consolas, ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background-color: var(--color-canvas);
+    color: var(--color-primary);
+    font-family: var(--font-sans);
+    scrollbar-color: var(--color-bronze) var(--color-canvas);
+    scrollbar-width: thin;
+  }
+
+  body,
+  #root {
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+
+  /* Keep the fixed tree behind the dashboard and above the page background. */
+  #root {
+    isolation: isolate;
+  }
+
+  ::selection {
+    background-color: var(--color-gold);
+    color: var(--color-canvas);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 3px;
+  }
+
+  button:enabled {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
+/* Apply to changing readings to keep digits aligned between updates. */
+@utility telemetry {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
