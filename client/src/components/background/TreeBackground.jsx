@@ -3,9 +3,9 @@ import { createElement, useEffect, useRef } from "react";
 // Golden willow. All coordinates are relative to the tree's centre line.
 // The same seed keeps the tree, branches and stars stable across resizes.
 const SEED = 75241;
-const GAIN = 1.06;   // foliage brightness
+const GAIN = 1.0;   // foliage brightness
 const BREEZE = 1;    // wind strength
-const FALLING = 74;  // number of drifting characters at desktop size
+const FALLING = 34;  // number of drifting characters at desktop size
 const LEAF = "xyovuacXY80sef%ztiqrCOxyovx*+";
 const MONO = 'Consolas, "DejaVu Sans Mono", Menlo, monospace';
 const TAU = Math.PI * 2;
@@ -91,60 +91,14 @@ function spark(ctx, sprite, x, y, radius, brightness) {
   ctx.globalAlpha = 1;
 }
 
-const WATER = 856;
-
-function paintSky(s) {
-  const { ctx: c } = s.sky;
-  const { w, h, top } = s;
-  const rand = randomStream(SEED);
-  c.fillStyle = "#030306";
-  c.fillRect(-w / 2, top, w, h);
-  ellipseLight(c, 0, 495, 1060, 800, "58,26,5", .35);
-  ellipseLight(c, 0, 592, 650, 544, "125,50,5", .28);
-  ellipseLight(c, 0, 814, 980, 123, "161,69,7", .30);
-  // A little suspended dust at the horizon.
-  for (let i = 0; i < 170; i++) {
-    const x = (rand() - rand()) * 1150;
-    const y = 780 + rand() * 90 - 110 * rand() ** 4;
-    ellipseLight(c, x, y, 32 + rand() * 173, 6 + rand() * 48, "178,76,13", .012 + rand() * .045);
-  }
-  // The faintest lights scatter just outside the canopy.
-  for (let i = 0; i < 1350; i++) {
-    const u = (rand() - .5) * Math.PI;
-    const r = 1 + .3 * (rand() - rand());
-    const x = 635 * r * sin(u);
-    const y = 488 - 360 * r * cos(u) + 78 * sin(u * 3) ** 2 + (rand() - .5) * 117;
-    const k = rand() ** 3;
-    c.globalAlpha = .18 + k * .75;
-    point(c, x, y, .27 + .88 * k, gold(.49 + .46 * rand()));
-  }
-  c.globalAlpha = 1;
-  mono(c, 10);
-  const count = min(5000, floor(w * (WATER - top) / 870));
-  for (let i = 0; i < count; i++) {
-    const x = (rand() - .5) * w, y = mix(top, WATER, rand());
-    const u = rand() ** 4;
-    c.globalAlpha = (.13 + .67 * u) * (.55 + rand() * .45);
-    const color = rand() > .33 ? "#ffe7ae" : "#f69e4e";
-    if (rand() < .058) {
-      c.fillStyle = color;
-      c.fillText(pick("+·*.:'", rand), x, y);
-    } else {
-      point(c, x, y, .3 + .71 * u, color);
-    }
-    if (u > .70 && rand() < .57) {
-      s.stars.push({ x, y, size: 5 + 13 * rand(), phase: TAU * rand(), speed: .4 + rand(), cross: rand() < .47 });
-    }
-  }
-  c.globalAlpha = 1;
-  for (let i = 0; i < 1300; i++) {
-    const x = (rand() - rand()) * 870;
-    const y = WATER - 510 * rand() ** 2;
-    c.globalAlpha = rand() * .46;
-    point(c, x, y, .28 + rand() * .75, "#ffb339");
-  }
-  c.globalAlpha = 1;
-}
+// Dashboard coordinates: trunk, canopy crop and bottom of the screen.
+const ANCHOR = .77;
+const TOP = 205;
+const HEIGHT = 580;
+const WIDTH = 1500;
+const LEFT = -WIDTH * ANCHOR;
+const SWAY_MARGIN = 16;
+const GROUND = TOP + HEIGHT;
 
 // Each control point is [x, y, radius]. The forks share their starting
 // points with the parent limb so that they stay connected at any size.
@@ -170,16 +124,15 @@ const BOUGHS = [
   [[-151,371,12],[-133,305,7],[-104,238,1]],
   [[284,485,8],[359,480,6],[459,472,3],[531,420,0]]
 ];
-const ROOTS = [
-  [[12,663,13],[-10,745,34],[-43,782,31],[-105,809,22],[-205,812,12],[-320,840,6],[-542,854,0]],
-  [[-29,771,26],[-96,819,17],[-186,831,11],[-243,850,5],[-368,855,0]],
-  [[9,715,22],[49,780,27],[136,812,18],[239,820,10],[319,844,4],[513,854,0]],
-  [[-7,760,32],[37,815,25],[119,827,12],[190,850,6],[326,855,0]],
-  [[14,673,10],[9,762,27],[-23,814,29],[-63,842,14],[-166,858,0]],
-  [[-35,807,21],[-10,826,18],[18,849,8],[95,858,0]],
-  [[-106,806,12],[-192,805,5],[-340,826,0]],
-  [[125,808,10],[256,812,5],[370,839,0]],
-  [[-18,790,19],[-93,834,10],[-161,841,6],[-239,855,0]]
+// The long left bough runs below the upper canopy, reaching past the
+// viewport so its tip stays hidden even when the leaves sway.
+const LEFT_BOUGHS = [
+  [[-214,471,16],[-330,430,16],[-438,369,13],[-587,358,11],[-714,319,9],[-846,328,7],[-983,287,5],[-1074,294,3],[LEFT-38,265,0]],
+  [[-438,369,10],[-511,312,7],[-580,285,5],[-699,201,0]],
+  [[-587,358,8],[-664,371,7],[-730,361,4],[-816,375,0]],
+  [[-714,319,7],[-787,267,5],[-868,249,3],[-954,180,0]],
+  [[-846,328,5],[-939,348,4],[-1004,330,3],[-1112,362,0]],
+  [[-983,287,4],[-1039,238,3],[-1126,217,0]]
 ];
 
 // Catmull–Rom spline. The radius follows the same curve as the centre.
@@ -191,7 +144,7 @@ function along(path, t) {
     f * (3 * (v - c[j]) + d[j] - a[j]))));
 }
 
-function limb(s, path, rand, root = false) {
+function limb(s, path, rand) {
   const c = s.wood.ctx;
   const maxR = max(...path.map(p => p[2]));
   const length = path.reduce((v, p, i) => i ? v + Math.hypot(p[0] - path[i-1][0], p[1] - path[i-1][1]) : 0, 0);
@@ -204,7 +157,7 @@ function limb(s, path, rand, root = false) {
     const a = Math.atan2(y2 - y, x2 - x) + (t < .999 ? 0 : Math.PI);
     const jitter = .6 * sin(i * .56 + phase) + .33 * sin(i * 1.2);
     return { x: x - sin(a) * jitter, y: y + cos(a) * jitter, nx: -sin(a), ny: cos(a),
-      r: max(0, r * (1 + .06 * sin(i * .38 + phase))) };
+      r: max(0, r * .83 * (1 + .06 * sin(i * .38 + phase))) };
   });
   const ribbon = (p, f) => [p.x + p.nx * p.r * f, p.y + p.ny * p.r * f];
   c.beginPath();
@@ -232,7 +185,7 @@ function limb(s, path, rand, root = false) {
     c.stroke();
   }
   c.globalAlpha = 1;
-  const fs = (root ? 9.4 : 10.6) * s.detail;
+  const fs = 10.6 * s.detail;
   mono(c, fs);
   for (let i = 1; i < steps - 1; i += 2) {
     const p = points[i];
@@ -240,7 +193,7 @@ function limb(s, path, rand, root = false) {
     for (let j = 0; j < n; j++) {
       const f = 2 * ((j + rand() * .55 + .22) / n) - 1;
       const [x, y] = ribbon(p, f);
-      if (y > WATER - 1) continue;
+      if (y > GROUND - 1) continue;
       const twist = sin(6 * f + i * .16 + phase) * .14;
       const brightness = .14 + twist + rand() * .25 + abs(f) ** 3 * .24;
       if (rand() < .14) continue;
@@ -263,8 +216,9 @@ function paintWood(s) {
     }
   }
   for (const path of BOUGHS.slice().reverse()) limb(s, path, rand);
-  for (const path of ROOTS) limb(s, path, rand, true);
-  // A few continuous filaments connect the flare of the roots to the crown.
+  const leftRand = randomStream(SEED + 2);
+  for (const path of LEFT_BOUGHS) limb(s, path, leftRand);
+  // A few continuous filaments connect the trunk to the crown.
   const c = s.wood.ctx;
   c.save();
   c.globalCompositeOperation = "lighter";
@@ -292,7 +246,12 @@ const FAR = [
   [-240,358,104,77,.12,.52,62], [211,349,134,78,-.23,.48,41],
   [-26,305,96,75,-.07,.56,53],
   [-526,430,104,57,-.12,.64,96], [525,441,131,63,.14,.72,58],
-  [-354,391,89,50,-.47,.53,45], [335,384,89,57,.3,.52,55]
+  [-354,391,89,50,-.47,.53,45], [335,384,89,57,.3,.52,55],
+  [-552,243,165,102,.12,.7,55], [-749,262,151,100,-.15,.68,69],
+  [-948,236,167,100,.19,.69,60], [-1132,262,149,106,-.14,.7,68],
+  [-147,371,132,85,-.2,.54,59], [95,353,119,94,.17,.57,58],
+  [-667,351,113,68,-.14,.81,76], [-819,321,92,55,.19,.84,58],
+  [-978,311,80,57,-.23,.76,65], [-1102,322,86,52,.23,.82,65]
 ];
 const NEAR = [
   [-90,142,141,65,-.04,1.05,42], [-224,174,140,55,-.28,1,57],
@@ -309,7 +268,13 @@ const NEAR = [
   [466,463,69,57,.33,.8,70], [-377,432,62,37,-.09,.8,36],
   [-265,138,59,30,-.1,.96,26], [282,158,71,41,.19,1.05,42],
   [488,282,57,38,.31,.9,52], [-505,265,66,40,-.09,.85,37],
-  [-619,385,49,38,-.15,.97,62], [389,452,42,29,-.01,.91,65]
+  [-619,385,49,38,-.15,.97,62], [389,452,42,29,-.01,.91,65],
+  // Offset the lower clusters so the fringe falls in uneven curtains.
+  [-594,236,110,70,.15,.94,55], [-749,210,132,65,-.17,.99,46],
+  [-899,216,105,67,.2,.94,63], [-1035,202,120,61,-.18,1,45],
+  [-1158,233,102,65,.18,.94,68], [-668,343,45,53,-.14,.91,74],
+  [-911,293,46,56,-.23,.86,75], [-1085,291,41,59,.23,.92,65],
+  [-213,357,78,59,.19,.91,65], [64,359,61,58,-.18,.94,62]
 ];
 
 // Blurring a small copy of the characters gives a glow with the colour
@@ -330,10 +295,16 @@ function bloom(layer) {
 }
 
 function crown(s, spec, index, front) {
-  const [x, y, rx, ry, slope, lum, tail] = spec;
+  const [x, y, rx, radiusY, slope, lum, tail] = spec;
+  const ry = radiusY * 1.16;
   const rand = randomStream(SEED + (index + 1) * 914 + (front ? 1234 : 0));
   const padX = rx * 1.35 + 28, padY = ry * 1.5 + rx * abs(slope) + 25;
-  const layer = surface(padX * 2, padY * 2 + tail, s.scale, x - padX, y - padY);
+  // Cache only the visible part of each cluster, plus room for the breeze.
+  const left = max(x - padX, s.left - SWAY_MARGIN);
+  const top = max(y - padY, TOP - SWAY_MARGIN);
+  const right = min(x + padX, s.right + SWAY_MARGIN);
+  if (right <= left || y + padY + tail <= top) return null;
+  const layer = surface(right - left, y + padY + tail - top, min(1.65, s.scale), left, top);
   const c = layer.ctx;
   const phase = rand() * TAU;
   const group = { layer, phase, x, y, highlights: [], lights: [], front, dx: 0, dy: 0 };
@@ -350,7 +321,7 @@ function crown(s, spec, index, front) {
     ellipseLight(c, gx - 4, gy - 7, rx * a * 1.67, ry * b * 1.5, "183,80,2", .14 * lum);
   }
   const size = (front ? 11.9 : 10) * s.detail;
-  const cw = size * .61, ch = size * .89;
+  const cw = size * .57, ch = size * .82;
   group.font = size;
   mono(c, size, front ? 700 : 500);
   const seedY = rand() * ch;
@@ -380,14 +351,14 @@ function crown(s, spec, index, front) {
         .055 * sin(.093 * px + .036 * py) + (rand() - .5) * .39) * lum;
       const glyph = pick(edge < .05 ? "+xv'*.oy:;" : LEAF, rand);
       c.globalAlpha = .62 + .38 * clamp(edge * 2.3 + .44);
-      if (front && rand() < .111) {
+      if (front && rand() < .075) {
         group.highlights.push({ x: px, y: py, phase: rand() * TAU, glyph, value, alpha: c.globalAlpha });
       } else {
-        c.fillStyle = gold(max(.09, value));
+        c.fillStyle = gold(max(front ? .26 : .15, value));
         c.fillText(glyph, px, py);
       }
       c.globalAlpha = 1;
-      if (front && rand() < .031) group.lights.push({ x: px, y: py, phase: rand() * TAU, size: 5 + 16 * rand(), cross: rand() < .15 });
+      if (front && rand() < .022) group.lights.push({ x: px, y: py, phase: rand() * TAU, size: 5 + 16 * rand(), cross: rand() < .15 });
       if (value > .5 || rand() < .15) fringe = py;
     }
     if (front && fringe > 296) {
@@ -409,6 +380,10 @@ function crown(s, spec, index, front) {
       s.tips.push({ x: x + xx, y: fringe, group });
     }
   }
+  // Animated glyphs are drawn individually. Ignore those outside the crop.
+  const visible = p => p.x >= left && p.x <= right && p.y >= top;
+  group.highlights = group.highlights.filter(visible);
+  group.lights = group.lights.filter(visible);
   // Tiny warm specks break up the edge of the terminal grid.
   for (let j = 0; j < rx * 3.25; j++) {
     const a = rand() * TAU, r = sqrt(rand()) * 1.33;
@@ -421,84 +396,53 @@ function crown(s, spec, index, front) {
   return group;
 }
 
-function paintBank(s) {
-  const c = s.wood.ctx, rand = randomStream(SEED + 7);
-  mono(c, 9 * s.detail);
-  for (let i = 0; i < 3300; i++) {
-    const x = (rand() - rand()) * 810;
-    const k = exp(-((x / 337) ** 2));
-    const y = WATER - k * 47 - 3 + (1 - .64 * k) * (rand() - .68) * 30 + rand() * 30;
-    if (y > WATER || abs(x) < 79 && rand() < .8) continue;
-    c.fillStyle = gold(.15 + rand() * .62);
-    c.globalAlpha = (.1 + .89 * rand()) * (1 - abs(x) / 830);
-    if (i % 3 === 0) c.fillText(pick("*/.,+xi~:-", rand), x, y);
-    else point(c, x, y, .36 + rand() * 1.22, c.fillStyle);
-    if (rand() < .027) s.knots.push({ x, y, phase: rand() * TAU, size: 7 + rand() * 11 });
+// A feathered mask keeps the plot and event text readable without
+// introducing a visible boundary between the dashboard and its background.
+function shade(width, height) {
+  const layer = surface(320, 180, 1);
+  const c = layer.ctx;
+  const data = c.createImageData(320, 180);
+  for (let i = 0; i < 320 * 180; i++) {
+    const x = (i % 320) / 320, y = floor(i / 320) / 180;
+    const trunk = exp(-(((x - ANCHOR) / .083) ** 2));
+    // Leave the tips visible across the top, fading toward the chart.
+    const canopy = clamp(1 - y / .65) * (.48 + .32 * clamp(x / .69));
+    const edge = clamp((x - .58) / .16);
+    const light = max(.035 + .39 * edge, canopy, .87 * trunk);
+    data.data[i * 4 + 3] = 255 * (1 - light);
   }
-  c.globalAlpha = 1;
-}
-
-function paintWater(s) {
-  const c = s.sky.ctx, rand = randomStream(SEED + 8);
-  const depth = s.top + s.h - WATER;
-  c.fillStyle = "#030305";
-  c.fillRect(-s.w / 2, WATER, s.w, depth);
-  ellipseLight(c, 0, WATER + 1, 650, 103, "185,71,4", .21);
-  ellipseLight(c, 0, WATER - 6, 127, 201, "249,140,13", .19);
-  const count = floor(min(3500, s.w * 1.25));
-  for (let i = 0; i < count; i++) {
-    const v = rand() ** 2.35;
-    const d = v * min(260, depth);
-    const x = (rand() - rand()) * (940 - 470 * sqrt(v));
-    const strength = exp(-d / 66 - abs(x) / 271) * rand() ** 2;
-    const width = 1 + rand() ** 2 * (15 + 56 * sqrt(v));
-    c.globalAlpha = strength * .87;
-    c.fillStyle = gold(.23 + rand() * .6);
-    c.fillRect(x, WATER + 1 + d, width, .4 + rand() * 1.25);
-    if (strength > .095) s.ripples.push({ x, y: WATER + 1 + d, width, phase: rand() * TAU, strength });
-  }
-  c.globalAlpha = 1;
+  c.putImageData(data, 0, 0);
+  return { ...layer, w: width, h: height };
 }
 
 function createScene(width, height, dpr) {
-  // Narrow the spread on portrait displays and move the horizon up.
-  const portrait = clamp((1.43 - width / height) / .93);
-  const spread = 1 - .31 * portrait;
-  const unit = min(height / 1000, width / (1470 * spread));
-  const w = width / (unit * spread), h = height / unit;
-  const top = -(h - 1000) * .54;
-  const scale = unit * dpr;
+  const unit = height / HEIGHT;
+  const spread = max(.63, width / (WIDTH * unit));
+  const scale = min(1.65, unit * dpr);
+  const visibleWidth = width / (unit * spread);
   const s = {
-    w, h, top, unit, spread, scale, detail: 1 + portrait * .29,
-    stars: [], knots: [], tips: [], leaves: [], ripples: [],
+    left: -visibleWidth * ANCHOR, right: visibleWidth * (1 - ANCHOR),
+    unit, spread, scale: unit * dpr, detail: 1,
+    knots: [], tips: [], leaves: [],
     star: makeFlare(true), ember: makeFlare(false),
-    sky: surface(w, h, scale * (spread < .85 ? .92 : 1), -w / 2, top),
-    wood: surface(1660, 805, scale, -830, 65)
+    mask: shade(width * dpr, height * dpr),
+    wood: surface(WIDTH, HEIGHT, scale, LEFT, TOP)
   };
-  paintSky(s);
-  paintWater(s);
-  s.wood.ctx.save();
-  s.wood.ctx.beginPath();
-  s.wood.ctx.rect(-830, 65, 1660, WATER - 65);
-  s.wood.ctx.clip();
+
   paintWood(s);
-  paintBank(s);
-  s.wood.ctx.restore();
-  // A slight warm highlight where the roots meet the water.
-  ellipseLight(s.wood.ctx, 0, WATER - 3, 425, 7, "255,158,18", .26);
-  s.far = FAR.map((spec, i) => crown(s, spec, i, false));
-  s.near = NEAR.map((spec, i) => crown(s, spec, i, true));
+  s.far = FAR.map((spec, i) => crown(s, spec, i, false)).filter(Boolean);
+  s.near = NEAR.map((spec, i) => crown(s, spec, i, true)).filter(Boolean);
   const rand = randomStream(SEED + 9);
   const ends = s.tips.filter(p => abs(p.x) > 95 && p.y > 380);
-  for (let i = 0; i < FALLING * (1 - portrait * .3); i++) {
+  for (let i = 0; i < FALLING; i++) {
     const start = pick(ends, rand);
     s.leaves.push({
       start, glyph: pick(LEAF, rand), life: 4 + rand() * 5, phase: rand() * TAU,
       drift: 25 + rand() * 102, strength: .35 + rand() * .65, near: rand() < .25,
-      end: WATER - 4 - rand() * 18 - 27 * exp(-((start.x / 340) ** 2))
+      end: GROUND - 4 - rand() * 18 - 27 * exp(-((start.x / 340) ** 2))
     });
   }
-  s.motes = Array.from({ length: 86 }, () => ({
+  s.motes = Array.from({ length: 24 }, () => ({
     x: (rand() - .5) * 1530, y: 198 + 586 * rand(), speed: .24 + rand() * .48,
     phase: rand() * TAU, size: 6 + 10 * rand()
   }));
@@ -526,7 +470,7 @@ function paintCrowns(c, s, groups, t, pointer) {
       const cycle = floor((t * 1.63 + h.phase + Math.PI / 2) / TAU);
       const glyph = cycle ? LEAF[(floor(h.phase * 41) + cycle * 7) % LEAF.length] : h.glyph;
       c.globalAlpha = h.alpha * (.83 + .17 * pulse);
-      c.fillStyle = gold(max(.11, h.value) + intensity * .58);
+      c.fillStyle = gold(max(.26, h.value) + intensity * .58);
       c.fillText(glyph, h.x + g.dx, h.y + g.dy);
     }
     c.globalAlpha = 1;
@@ -563,22 +507,11 @@ function paintLeaves(c, s, t) {
 }
 
 function render(c, s, time, pointer) {
-  const { scale, spread, top } = s;
-  c.setTransform(scale * spread, 0, 0, scale, c.canvas.width / 2, -top * scale);
-  blit(c, s.sky);
-  c.globalCompositeOperation = "lighter";
-  for (const p of s.stars) {
-    const a = .5 + .5 * cos(time * p.speed + p.phase);
-    spark(c, p.cross ? s.star : s.ember, p.x, p.y, p.size * (.47 + .59 * a), .09 + .67 * a ** 3);
-  }
-  c.fillStyle = "#ffb836";
-  for (const r of s.ripples) {
-    const k = .5 + .5 * cos(time * 1.41 + r.phase);
-    c.globalAlpha = r.strength * k * .66;
-    c.fillRect(r.x + 11 * sin(.73 * time + r.phase), r.y, r.width * (.42 + k), 1);
-  }
-  c.globalAlpha = 1;
-  c.globalCompositeOperation = "source-over";
+  const { scale, spread } = s;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.fillStyle = "#000";
+  c.fillRect(0, 0, c.canvas.width, c.canvas.height);
+  c.setTransform(scale * spread, 0, 0, scale, c.canvas.width * ANCHOR, -TOP * scale);
   paintCrowns(c, s, s.far, time, pointer);
   blit(c, s.wood);
   c.globalCompositeOperation = "lighter";
@@ -600,12 +533,14 @@ function render(c, s, time, pointer) {
   c.globalCompositeOperation = "source-over";
   mono(c, 12 * s.detail);
   paintLeaves(c, s, time);
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  blit(c, s.mask);
 }
 
 
 // Attach the drawing to one full-viewport canvas. The animation never sets
 // React state, and the expensive layers are rebuilt only after resizing.
-function mountTree(canvas) {
+function mountTree(canvas, animateTree) {
   if (!canvas) return;
   const ctx = canvas.getContext("2d", { alpha: false });
   if (!ctx) return;
@@ -624,7 +559,7 @@ function mountTree(canvas) {
   }
 
   function animate(now) {
-    if (document.hidden || motion.matches) return;
+    if (document.hidden || !animateTree || motion.matches) return;
     if (now >= due - .5) {
       const dt = last ? min(.1, (now - last) / 1000) : 0;
       elapsed += dt;
@@ -651,7 +586,7 @@ function mountTree(canvas) {
       scene = createScene(w, h, dpr);
     }
     pointer.power = 0;
-    if (motion.matches) render(ctx, scene, elapsed, pointer);
+    if (!animateTree || motion.matches) render(ctx, scene, elapsed, pointer);
     else frame = requestAnimationFrame(animate);
   }
 
@@ -661,9 +596,9 @@ function mountTree(canvas) {
   }
 
   function move(event) {
-    if (!scene || motion.matches || document.hidden) return;
-    pointer.x = (event.clientX - width / 2) / (scene.unit * scene.spread);
-    pointer.y = event.clientY / scene.unit + scene.top;
+    if (!scene || !animateTree || motion.matches || document.hidden) return;
+    pointer.x = (event.clientX - width * ANCHOR) / (scene.unit * scene.spread);
+    pointer.y = event.clientY / scene.unit + TOP;
     pointer.power = 1;
   }
 
@@ -685,15 +620,15 @@ function mountTree(canvas) {
 
 // Place <TreeBackground /> once, next to your page content. If the page
 // has an opaque parent, give that parent isolation: isolate or use zIndex.
-export default function TreeBackground({ zIndex = -1 } = {}) {
+export default function TreeBackground({ zIndex = -1, animate = true } = {}) {
   const ref = useRef(null);
-  useEffect(() => mountTree(ref.current), []);
+  useEffect(() => mountTree(ref.current, animate), [animate]);
   return createElement("div", {
     className: "world-tree-background",
     "aria-hidden": true,
     style: {
       position: "fixed", inset: 0, zIndex, pointerEvents: "none",
-      overflow: "hidden", background: "#030306"
+      overflow: "hidden", background: "#000"
     }
   }, createElement("canvas", {
     ref,
